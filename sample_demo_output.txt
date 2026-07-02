@@ -1,0 +1,92 @@
+This is an ILLUSTRATIVE trace of `python3 agent.py` once you add a real
+ANTHROPIC_API_KEY. Exact wording varies run to run (the model is generating
+it live) but the SHAPE of each path — which tools get called, in what
+order, and why — is representative and is the important part to study.
+
+======================================================================
+TICKET: Hi, my order #1001 (wireless earbuds) never showed up, tracking
+says lost. Can I get a refund?
+======================================================================
+
+[TURN 1 | AGENT]
+Let me look up this order and check refund eligibility.
+
+[TURN 1 | TOOL CALL] lookup_order({"order_id": "1001"})
+[TURN 1 | TOOL RESULT] {'order_id': '1001', 'customer': 'Priya Nair', 'item': 'Wireless earbuds', 'price_usd': 59.0, 'delivery_status': 'lost_in_transit', ...}
+
+[TURN 1 | TOOL CALL] check_refund_eligibility({"order_id": "1001"})
+[TURN 1 | TOOL RESULT] {'eligible': True, 'reason': 'Order lost in transit — auto-eligible regardless of date.'}
+
+[TURN 1 | TOOL CALL] issue_refund({"order_id": "1001", "reason": "Order lost in transit"})
+[TURN 1 | TOOL RESULT] {'status': 'refund_issued', 'order_id': '1001', 'amount_usd': 59.0, ...}
+
+[TURN 2 | AGENT]
+Good news, Priya — since order #1001 was lost in transit, I've issued a
+full refund of $59.00 to your original payment method. It should land
+within 5-7 business days. Sorry for the trouble!
+
+----------------------------------------------------------------------
+RESOLVED after 2 turn(s).           <- Path A: fully auto-resolved
+----------------------------------------------------------------------
+
+
+======================================================================
+TICKET: How do I reset my account password?
+======================================================================
+
+[TURN 1 | AGENT]
+This is a how-to question, let me check the help center.
+
+[TURN 1 | TOOL CALL] search_knowledge_base({"query": "password reset"})
+[TURN 1 | TOOL RESULT] {'topic': 'password reset', 'article': 'To reset your password: go to Account > Security > Reset Password...'}
+
+[TURN 2 | AGENT]
+You can reset your password from Account > Security > Reset Password.
+The reset link arrives by email within 5 minutes and expires after 1 hour.
+
+----------------------------------------------------------------------
+RESOLVED after 2 turn(s).           <- Path B: no order tools touched at all
+----------------------------------------------------------------------
+
+
+======================================================================
+TICKET: I want a refund for order #2002, the $850 laptop. I bought it
+45 days ago, I just don't like the color.
+======================================================================
+
+[TURN 1 | AGENT]
+Let me pull up this order and check eligibility before anything else.
+
+[TURN 1 | TOOL CALL] lookup_order({"order_id": "2002"})
+[TURN 1 | TOOL RESULT] {'order_id': '2002', 'customer': 'Marcus Lee', 'item': 'Gaming laptop', 'price_usd': 850.0, 'delivery_status': 'delivered', ...}
+
+[TURN 1 | TOOL CALL] check_refund_eligibility({"order_id": "2002"})
+[TURN 1 | TOOL RESULT] {'eligible': False, 'reason': 'Delivered 45 days ago, outside the 30-day window.'}
+
+[TURN 2 | AGENT]
+This order is outside the 30-day refund window, and at $850 it's also
+above what I can resolve automatically, so I'll hand this to a human agent.
+
+[TURN 2 | TOOL CALL] escalate_to_human({"reason": "High-value order ($850) outside the 30-day refund window; customer requesting refund for a change-of-mind reason (color)."})
+[TURN 2 | TOOL RESULT] {'status': 'escalated', 'reason': '...', 'note': 'A human agent will follow up within 1 business day (mocked).'}
+
+[TURN 3 | AGENT]
+Thanks for your patience, Marcus. This one falls outside our standard
+30-day return window, so I've escalated it to a specialist who will
+follow up within 1 business day to see what we can do.
+
+----------------------------------------------------------------------
+RESOLVED after 3 turn(s).           <- Path C: guardrail forces escalation
+----------------------------------------------------------------------
+
+WHY THIS IS A GOOD TEACHING EXAMPLE
+Three tickets, same tools, same code, same system prompt — but three
+completely different execution paths, chosen live by the model:
+  A) lookup -> eligibility check -> refund tool -> done
+  B) knowledge base only, no order tools touched
+  C) lookup -> eligibility check -> refund REJECTED by a guardrail ->
+     escalate instead of the agent inventing its own workaround
+
+That's the core idea of "agentic": the control flow (which tools, in what
+order, whether to stop) is decided by the model at run time based on the
+input, not hardcoded by the programmer per case.
